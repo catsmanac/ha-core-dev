@@ -1182,7 +1182,6 @@ async def async_setup_entry(
     assert envoy is not None
     envoy_data = envoy.data
     assert envoy_data is not None
-    _LOGGER.debug("Envoy data: %s", envoy_data)
 
     entities: list[Entity] = [
         EnvoyProductionEntity(coordinator, description)
@@ -1594,7 +1593,6 @@ class EnvoyInverterEntity(EnvoySensorBaseEntity):
     def native_value(self) -> dt.datetime | float | None:
         """Return the state of the sensor."""
         inverters = self.data.inverters
-        assert inverters is not None
         # Some envoy fw versions return an empty inverter array every 4 hours when
         # no production is taking place. Prevent collection failure due to this
         # as other data seems fine. Inverters will show unknown during this cycle.
@@ -1649,7 +1647,8 @@ class EnvoyEnchargeInventoryEntity(EnvoyEnchargeEntity):
     def native_value(self) -> int | float | dt.datetime | None:
         """Return the state of the inventory sensors."""
         encharge_inventory = self.data.encharge_inventory
-        assert encharge_inventory is not None
+        if encharge_inventory is None or self._serial_number not in encharge_inventory:
+            return None
         return self.entity_description.value_fn(encharge_inventory[self._serial_number])
 
 
@@ -1663,7 +1662,8 @@ class EnvoyEnchargePowerEntity(EnvoyEnchargeEntity):
     def native_value(self) -> int | float | None:
         """Return the state of the power sensors."""
         encharge_power = self.data.encharge_power
-        assert encharge_power is not None
+        if encharge_power is None or self._serial_number not in encharge_power:
+            return None
         return self.entity_description.value_fn(encharge_power[self._serial_number])
 
 
@@ -1674,10 +1674,11 @@ class EnvoyEnchargeAggregateEntity(EnvoySystemSensorEntity):
 
     @property
     @override
-    def native_value(self) -> int:
+    def native_value(self) -> int | None:
         """Return the state of the aggregate sensors."""
         encharge_aggregate = self.data.encharge_aggregate
-        assert encharge_aggregate is not None
+        if encharge_aggregate is None:
+            return None
         return self.entity_description.value_fn(encharge_aggregate)
 
 
@@ -1715,7 +1716,8 @@ class EnvoyEnpowerEntity(EnvoySensorBaseEntity):
     def native_value(self) -> dt.datetime | int | float | None:
         """Return the state of the power sensors."""
         enpower = self.data.enpower
-        assert enpower is not None
+        if enpower is None:
+            return None
         return self.entity_description.value_fn(enpower)
 
 
@@ -1798,10 +1800,11 @@ class AggregateBatteryEntity(EnvoySystemSensorEntity):
 
     @property
     @override
-    def native_value(self) -> int:
+    def native_value(self) -> int | None:
         """Return the state of the aggregate sensors."""
         battery_aggregate = self.data.battery_aggregate
-        assert battery_aggregate is not None
+        if battery_aggregate is None:
+            return None
         return self.entity_description.value_fn(battery_aggregate)
 
 
@@ -1865,10 +1868,11 @@ class EnvoyCollarEntity(EnvoySensorBaseEntity):
 
     @property
     @override
-    def native_value(self) -> dt.datetime | int | float | str:
+    def native_value(self) -> dt.datetime | int | float | str | None:
         """Return the state of the collar sensors."""
         collar_data = self.data.collar
-        assert collar_data is not None
+        if collar_data is None:
+            return None
         return self.entity_description.value_fn(collar_data)
 
 
@@ -1903,8 +1907,9 @@ class EnvoyC6CCEntity(EnvoySensorBaseEntity):
 
     @property
     @override
-    def native_value(self) -> dt.datetime:
+    def native_value(self) -> dt.datetime | None:
         """Return the state of the c6cc inventory sensors."""
         c6cc_data = self.data.c6cc
-        assert c6cc_data is not None
+        if c6cc_data is None:
+            return None
         return self.entity_description.value_fn(c6cc_data)

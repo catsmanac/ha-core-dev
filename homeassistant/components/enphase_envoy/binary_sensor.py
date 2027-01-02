@@ -250,10 +250,11 @@ class EnvoyEnchargeBinarySensorEntity(EnvoyBaseBinarySensorEntity):
 
     @property
     @override
-    def is_on(self) -> bool:
+    def is_on(self) -> bool | None:
         """Return the state of the Encharge binary_sensor."""
         encharge_inventory = self.data.encharge_inventory
-        assert encharge_inventory is not None
+        if encharge_inventory is None:
+            return None
         return self.entity_description.value_fn(encharge_inventory[self._serial_number])
 
 
@@ -288,10 +289,11 @@ class EnvoyEnpowerBinarySensorEntity(EnvoyBaseBinarySensorEntity):
 
     @property
     @override
-    def is_on(self) -> bool:
+    def is_on(self) -> bool | None:
         """Return the state of the Enpower binary_sensor."""
         enpower = self.data.enpower
-        assert enpower is not None
+        if enpower is None:
+            return None
         return self.entity_description.value_fn(enpower)
 
 
@@ -340,10 +342,11 @@ class EnvoyCollarBinarySensorEntity(EnvoyBaseBinarySensorEntity):
 
     @property
     @override
-    def is_on(self) -> bool:
+    def is_on(self) -> bool | None:
         """Return the state of the Collar binary_sensor."""
         collar_data = self.data.collar
-        assert collar_data is not None
+        if collar_data is None:
+            return None
         return self.entity_description.value_fn(collar_data)
 
 
@@ -378,10 +381,11 @@ class EnvoyC6CCBinarySensorEntity(EnvoyBaseBinarySensorEntity):
 
     @property
     @override
-    def is_on(self) -> bool:
+    def is_on(self) -> bool | None:
         """Return the state of the C6 Combiner binary_sensor."""
         c6cc_data = self.data.c6cc
-        assert c6cc_data is not None
+        if c6cc_data is None:
+            return None
         return self.entity_description.value_fn(c6cc_data)
 
 

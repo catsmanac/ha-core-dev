@@ -3,6 +3,7 @@
 from unittest.mock import AsyncMock, patch
 
 from freezegun.api import FrozenDateTimeFactory
+from pyenphase import EnvoyData
 import pytest
 from pytest_homeassistant.common import (
     MockConfigEntry,
@@ -191,3 +192,46 @@ async def test_generator_becomes_none(
     assert entity_state.state == STATE_UNAVAILABLE
     assert (entity_state := hass.states.get(f"{entity_base}_schedule_enabled"))
     assert entity_state.state == STATE_UNAVAILABLE
+
+
+@pytest.mark.parametrize(
+    ("mock_envoy"),
+    [
+        "envoy_metered_batt_relay",
+        "envoy_acb_batt",
+    ],
+    indirect=["mock_envoy"],
+)
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_binary_sensor_none_data(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_envoy: AsyncMock,
+    entity_registry: er.EntityRegistry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Test enphase_envoy binary sensor platform None data handling."""
+    with patch(
+        "homeassistant.components.enphase_envoy.PLATFORMS", [Platform.BINARY_SENSOR]
+    ):
+        await setup_integration(hass, config_entry)
+
+    # force all data to initial and changed
+    empty_data = EnvoyData()
+    empty_data.raw = {"change": 25}
+    mock_envoy.data = empty_data
+    mock_envoy.update.return_value = empty_data
+
+    # Move time to next update
+    freezer.tick(SCAN_INTERVAL)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    for entity_id in [
+        entity_entry.entity_id
+        for entity_entry in er.async_entries_for_config_entry(
+            entity_registry, config_entry.entry_id
+        )
+    ]:
+        assert (entity_state := hass.states.get(entity_id))
+        assert entity_state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)

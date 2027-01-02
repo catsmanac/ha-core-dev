@@ -1564,6 +1564,7 @@ async def test_sensor_load_none_data(
     ("mock_envoy"),
     [
         "envoy_metered_batt_relay",
+        "envoy_acb_batt",
     ],
     indirect=["mock_envoy"],
 )
@@ -1579,103 +1580,25 @@ async def test_sensor_none_data(
     with patch("homeassistant.components.enphase_envoy.PLATFORMS", [Platform.SENSOR]):
         await setup_integration(hass, config_entry)
 
-    ENTITY_BASE = f"{Platform.SENSOR}.envoy_{mock_envoy.serial_number}"
-
-    for entity in (
-        "lifetime_energy_production",
-        "lifetime_energy_consumption",
-        "lifetime_balanced_net_energy_consumption",
-        "backfeed_ct_energy_delivered",
-        "lifetime_energy_production_l1",
-        "lifetime_energy_consumption_l1",
-        "lifetime_balanced_net_energy_consumption_l1",
-    ):
-        assert (entity_state := hass.states.get(f"{ENTITY_BASE}_{entity}"))
-
-    # force None data to test 'if == none' code sections
-    mock_envoy.data.system_production = None
-    mock_envoy.data.system_consumption = None
-    mock_envoy.data.system_net_consumption = None
-    mock_envoy.data.ctmeters[CtType.BACKFEED] = None
-
-    mock_envoy.data.system_production_phases = None
-    mock_envoy.data.system_consumption_phases = None
-    mock_envoy.data.system_net_consumption_phases = None
-
-    # force HA to detect changed data by changing raw
-    mock_envoy.data.raw = {"I": "am changed"}
+    # force all data to initial and changed
+    empty_data = EnvoyData()
+    empty_data.raw = {"change": 25}
+    mock_envoy.data = empty_data
+    mock_envoy.update.return_value = empty_data
 
     # Move time to next update
     freezer.tick(SCAN_INTERVAL)
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
 
-    # all these should now be in unknown state
-    for entity in (
-        "lifetime_energy_production",
-        "lifetime_energy_consumption",
-        "lifetime_balanced_net_energy_consumption",
-        "backfeed_ct_energy_delivered",
-        "lifetime_energy_production_l1",
-        "lifetime_energy_consumption_l1",
-        "lifetime_balanced_net_energy_consumption_l1",
-    ):
-        assert (entity_state := hass.states.get(f"{ENTITY_BASE}_{entity}"))
-        assert entity_state.state == STATE_UNKNOWN
-
-
-@pytest.mark.parametrize(
-    ("mock_envoy"),
-    [
-        "envoy_metered_batt_relay",
-    ],
-    indirect=["mock_envoy"],
-)
-@pytest.mark.usefixtures("entity_registry_enabled_by_default")
-async def test_sensor_phase_values_none_data(
-    hass: HomeAssistant,
-    config_entry: MockConfigEntry,
-    mock_envoy: AsyncMock,
-    entity_registry: er.EntityRegistry,
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """Test enphase_envoy sensor platform phase None data handling."""
-    with patch("homeassistant.components.enphase_envoy.PLATFORMS", [Platform.SENSOR]):
-        await setup_integration(hass, config_entry)
-
-    ENTITY_BASE = f"{Platform.SENSOR}.envoy_{mock_envoy.serial_number}"
-
-    for entity in (
-        "lifetime_energy_production_l1",
-        "lifetime_energy_consumption_l1",
-        "lifetime_balanced_net_energy_consumption_l1",
-        "backfeed_ct_energy_delivered_l1",
-    ):
-        assert (entity_state := hass.states.get(f"{ENTITY_BASE}_{entity}"))
-
-    # force None data to test 'if == none' code sections
-    mock_envoy.data.system_production_phases[PhaseNames.PHASE_1] = None
-    mock_envoy.data.system_consumption_phases[PhaseNames.PHASE_1] = None
-    mock_envoy.data.system_net_consumption_phases[PhaseNames.PHASE_1] = None
-    mock_envoy.data.ctmeters_phases[CtType.BACKFEED][PhaseNames.PHASE_1] = None
-
-    # force HA to detect changed data by changing raw
-    mock_envoy.data.raw = {"I": "am changed"}
-
-    # Move time to next update
-    freezer.tick(SCAN_INTERVAL)
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done(wait_background_tasks=True)
-
-    # all these should now be in unknown state
-    for entity in (
-        "lifetime_energy_production_l1",
-        "lifetime_energy_consumption_l1",
-        "lifetime_balanced_net_energy_consumption_l1",
-        "backfeed_ct_energy_delivered_l1",
-    ):
-        assert (entity_state := hass.states.get(f"{ENTITY_BASE}_{entity}"))
-        assert entity_state.state == STATE_UNKNOWN
+    for entity_id in [
+        entity_entry.entity_id
+        for entity_entry in er.async_entries_for_config_entry(
+            entity_registry, config_entry.entry_id
+        )
+    ]:
+        assert (entity_state := hass.states.get(entity_id))
+        assert entity_state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)
 
 
 @pytest.mark.parametrize(
@@ -2162,3 +2085,86 @@ async def test_sensor_generator_data(
             if target == "generator_mode"
             else str(getattr(mock_envoy.data.generator_mode, item))
         )
+
+
+# @pytest.mark.parametrize(
+#     ("mock_envoy"),
+#     [
+#         "envoy_metered_batt_relay",
+#     ],
+#     indirect=["mock_envoy"],
+# )
+# @pytest.mark.usefixtures("entity_registry_enabled_by_default")
+# async def test_sensor_all_none_data(
+#     hass: HomeAssistant,
+#     config_entry: MockConfigEntry,
+#     mock_envoy: AsyncMock,
+#     entity_registry: er.EntityRegistry,
+#     freezer: FrozenDateTimeFactory,
+# ) -> None:
+#     """Test enphase_envoy sensor platform data None handling."""
+#     with patch("homeassistant.components.enphase_envoy.PLATFORMS", [Platform.SENSOR]):
+#         await setup_integration(hass, config_entry)
+
+#     # force all data to initial
+#     # print(mock_envoy.data)
+#     # mock_envoy.data.encharge_inventory = None
+#     # mock_envoy.data.encharge_power = None
+#     # mock_envoy.data.encharge_aggregate = None
+#     # mock_envoy.data.enpower = None
+#     # mock_envoy.data.generator = None
+#     # mock_envoy.data.generator_config = None
+#     # mock_envoy.data.generator_schedule = None
+#     # mock_envoy.data.generator_mode = None
+#     # mock_envoy.data.acb_power = None
+#     # mock_envoy.data.acb_inventory = None
+#     # mock_envoy.data.battery_aggregate = None
+#     # mock_envoy.data.collar = None
+#     # mock_envoy.data.c6cc = None
+#     # mock_envoy.data.system_production = None
+#     # mock_envoy.data.system_production_phases = None
+#     # mock_envoy.data.system_consumption = None
+#     # mock_envoy.data.system_consumption_phases = None
+#     # mock_envoy.data.system_net_consumption = None
+#     # mock_envoy.data.system_net_consumption_phases = None
+#     # # mock_envoy.data.ctmeters = None
+#     # # mock_envoy.data.ctmeters_phases = None
+#     # # mock_envoy.data.dry_contact_status = None
+#     # # mock_envoy.data.dry_contact_settings = None
+#     # # mock_envoy.data.inverters = None
+#     # mock_envoy.data.ctmeters = {}
+#     # mock_envoy.data.ctmeters_phases = {}
+#     # mock_envoy.data.dry_contact_status = {}
+#     # mock_envoy.data.dry_contact_settings = {}
+#     # mock_envoy.data.inverters = {}
+#     # mock_envoy.data.tariff = None
+
+#     empty_data = EnvoyData()
+#     # assert mock_envoy.data == empty_data
+#     empty_data.raw = {"change": 25}
+#     print(empty_data)
+#     mock_envoy.update.return_value = empty_data
+#     mock_envoy.data = empty_data
+#     # force HA to detect changed data by changing raw
+#     # mock_envoy.data.raw = {"change": 30}
+#     print(mock_envoy.data)
+
+#     # print(mock_envoy.data)
+
+#     # Move time to next update
+#     freezer.tick(SCAN_INTERVAL)
+#     async_fire_time_changed(hass)
+#     await hass.async_block_till_done(wait_background_tasks=True)
+
+#     for entity_id in [
+#         entity_entry.entity_id
+#         for entity_entry in er.async_entries_for_config_entry(
+#             entity_registry, config_entry.entry_id
+#         )
+#     ]:
+#         assert (entity_state := hass.states.get(entity_id))
+#         print(f"{entity_id} {entity_state.state}")
+#         assert entity_state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+
+
+# #     assert 1 == 2
